@@ -169,7 +169,7 @@ export class Room {
       if (sl.type === 'human') {
         const p = this.players.get(sl.pid);
         if (!p) continue;
-        slots.push({ id: s, alliance, station, robot: p.robot, mods: p.mods, load: p.load, pose: p.pose, name: p.name, team: p.team });
+        slots.push({ id: s, alliance, station, robot: p.robot, mods: p.mods, load: p.load, pose: p.pose, auto: p.auto, name: p.name, team: p.team });
         p.queue = [];
         p.lastInput = {};
         p.idle = 0;

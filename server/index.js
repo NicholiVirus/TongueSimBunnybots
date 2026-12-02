@@ -5,6 +5,7 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { Room } from './room.js';
 import { ROBOTS, sanitizeMods, sanitizeLoad } from '../shared/robots.js';
+import { sanitizeRoute } from '../shared/pathplanner.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 3000;
@@ -22,7 +23,7 @@ app.get('/api/rooms', (_req, res) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 function newCode() {
@@ -74,6 +75,7 @@ wss.on('connection', (ws) => {
         if (ROBOTS[msg.robot]) player.robot = msg.robot;
         if (msg.mods) player.mods = sanitizeMods(msg.mods);
         if (msg.load) player.load = sanitizeLoad(msg.load);
+        if ('auto' in msg) player.auto = msg.auto ? sanitizeRoute(msg.auto) : null; // PathPlanner auto (validated)
         if (msg.pose && [msg.pose.x, msg.pose.y, msg.pose.th].every(Number.isFinite)) player.pose = { x: msg.pose.x, y: msg.pose.y, th: msg.pose.th };
         break;
       case 'ping':

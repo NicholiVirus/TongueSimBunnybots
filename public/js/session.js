@@ -126,8 +126,9 @@ export class LocalSession {
     load,
     pose,
     bots,
+    auto,
   }) {
-    this.opts = { alliance, station, robot, mods, name, team, allies, opps, skill, autoRamp, officialRules, setup, load, pose, bots };
+    this.opts = { alliance, station, robot, mods, name, team, allies, opps, skill, autoRamp, officialRules, setup, load, pose, bots, auto };
     this.local = true;
     this.reset();
   }
@@ -135,7 +136,7 @@ export class LocalSession {
   reset() {
     const { alliance, station, robot, mods, name, team, allies, opps, skill } = this.opts;
     const other = alliance === 'red' ? 'blue' : 'red';
-    const slots = [{ id: `${alliance}${station}`, alliance, station, robot, mods, name, team, load: this.opts.load, pose: this.opts.pose }];
+    const slots = [{ id: `${alliance}${station}`, alliance, station, robot, mods, name, team, load: this.opts.load, pose: this.opts.pose, auto: this.opts.auto }];
     const pool = ['kitbot', 'speedy', 'tank'];
     const allyStations = [1, 2, 3].filter((s) => s !== station).slice(0, allies);
     // per-bot robot + mechanisms from the practice menu; anything unset gets a random build (kept across restarts)
@@ -259,6 +260,13 @@ export class NetSession {
     const base = { cfg: this.cfg, alliance: this.me.alliance, ovenRear: !!(e[6] & 128), x: e[1], y: e[2], th: e[3], elev: e[4], elevTarget: e[11], vx: e[7], vy: e[8], w: e[9] };
     const ack = e[10];
     this.pending = this.pending.filter((p) => p.seq > ack);
+    if (this.me?.auto && s.ph === 'auto') {
+      // a PathPlanner auto drives the robot on the server: follow it, don't predict your own (idle) keys
+      this.pending = [];
+      this.off = { x: 0, y: 0, th: 0 };
+      this.pred = base;
+      return;
+    }
     for (const p of this.pending) this.predictStep(base, p.inp, this.enabledFor(p.inp, s, e));
     if (this.pred) {
       const ex = this.pred.x + this.off.x - base.x;
@@ -284,7 +292,7 @@ export class NetSession {
     inp.at = (performance.now() / 1000) * 60 + (this.clock ?? 0) + (this.net.rtt / 1000) * 60 + 2;
     this.net.send({ t: 'in', i: [inp] });
     const latest = this.interp.latest;
-    if (this.pred && latest) {
+    if (this.pred && latest && !(this.me?.auto && latest.ph === 'auto')) {
       const me = latest.r.find((q) => q[0] === this.you);
       this.predictStep(this.pred, inp, this.enabledFor(inp, latest, me));
       this.pending.push({ seq: inp.seq, inp });

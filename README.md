@@ -13,6 +13,15 @@ npm start          # http://localhost:3000
 - **Quick Play / Create Room / Join** use the Node server: share the 4-letter room code or the invite link (`/?room=CODE`).
 - Requires Node 18+.
 
+## PathPlanner autos
+
+Main menu → **Auto routine (PathPlanner)**: choose your `.auto` and the `.path` files it uses (or the whole `src/main/deploy/pathplanner` folder). In AUTO the robot starts on the first path's start pose and drives the route by itself (the driver is locked out for the 15 s), then you get control in TELEOP. Works offline and in rooms.
+
+- Paths are authored for **BLUE** (PathPlanner's default); **RED** runs the mirror image. Corner origin (default) and centre origin are both detected.
+- Supported: bezier paths, max velocity/acceleration/angular limits, constraint zones, rotation targets, start/end states, event markers, `sequential` / `parallel` / `race` / `deadline` groups, `wait`. Limits are also capped to what the chosen robot can really do.
+- Named commands: `ScorePantry`, `ScoreL1/2/3`, `ScoreOven`, `IntakeRamp`, `IntakeGround`, `ElevatorStow/Ramp/L1/L2/L3` (Saxon Robotics' names) plus `Intake`, `Align`, `Score`, `Eject`, `L1`…`L3`, `Stow`. Each runs for a fixed time (the sim has no robot code to wait on); `*ResetPose` is a no-op; anything else is ignored with a warning.
+- Code: `shared/pathplanner.js` (import, trajectory, follower), tests in `test/pathplanner.test.js`.
+
 ## Controls
 
 | Action | Keyboard | Gamepad (Xbox) |

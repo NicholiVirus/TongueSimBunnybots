@@ -1,4 +1,5 @@
-import { TICK } from '/shared/sim.js';
+import { TICK, validStartPose } from '/shared/sim.js';
+import { importPathPlanner, compileAuto } from '/shared/pathplanner.js';
 import { ROBOTS, ROBOT_IDS, getRobotConfig, sanitizeMods, modsLabel, randomMods, MECHS, TEAM_LOCKS, buildFor, sanitizeLoad } from '/shared/robots.js';
 import { SceneView } from './render/scene.js';
 import { Input } from './input.js';
@@ -10,6 +11,10 @@ import { LocalSession, NetSession } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['menu', 'practice', 'lobby', 'pause', 'results', 'modal'];
+
+let autoBundle = null; // PathPlanner files { files: [{name, text}], which }
+let autoRoute = null; // the route built from them (sent with your profile)
+let autoPreview = null; // compiled for RED = alliance view: { start, preview }, drawn on the starting-position picker
 
 // ------------------------------------------------------------------ persistent settings
 const DEFAULT_TEAM = '611';
@@ -108,11 +113,13 @@ const profile = () => ({
   robot: robotSel.value,
   load: sanitizeLoad($('in-load').value),
   pose: startPoseFor(),
+  auto: autoRoute,
   mods: buildLock() ? sanitizeMods(MECHS[settings.mods?.mech] ? settings.mods : null) : readMods(),
 });
 for (const el of [$('in-name'), $('in-team'), robotSel, $('in-load')]) {
   el.addEventListener('change', () => {
-    Object.assign(settings, profile());
+    const { auto: _auto, ...saved } = profile();
+    Object.assign(settings, saved);
     saveSettings();
     updateBlurb();
     writeMods(settings.mods);
@@ -130,6 +137,7 @@ const startPoseFor = () => settings.startPose || DEFAULT_POSE;
 const startPicker = new StartPicker({
   getPose: () => startPoseFor(),
   getCfg: () => getRobotConfig(robotSel.value, profile().mods),
+  getRoute: () => autoPreview,
   setPose(p) {
     settings.startPose = p;
     saveSettings();
@@ -140,6 +148,81 @@ const startPicker = new StartPicker({
 $('start-cfg').addEventListener('toggle', () => $('start-cfg').open && startPicker.draw());
 for (const el of [robotSel, $('in-load')]) el.addEventListener('change', () => startPicker.draw());
 startPicker.set(startPoseFor());
+
+// ------------------------------------------------------------------ PathPlanner auto (menu)
+// The imported files are kept in localStorage so the auto survives a reload; the route itself rides along
+// in the hello / practice options (the server validates it again).
+function setAutoMsg(text, bad) {
+  $('auto-msg').textContent = text;
+  $('auto-msg').classList.toggle('bad', !!bad);
+}
+function applyAuto(save = true) {
+  autoRoute = null;
+  autoPreview = null;
+  $('auto-pick-row').classList.add('hidden');
+  if (!autoBundle) {
+    $('auto-summary').textContent = 'none';
+    setAutoMsg('');
+  } else {
+    try {
+      const { route, autos, warnings } = importPathPlanner(autoBundle.files, autoBundle.which);
+      autoRoute = route;
+      if (autos.length > 1) {
+        $('auto-pick').innerHTML = autos.map((a) => `<option>${a.replace(/[<>&]/g, '')}</option>`).join('');
+        $('auto-pick').value = route.name;
+        $('auto-pick-row').classList.remove('hidden');
+      }
+      const A = compileAuto(route, 'red', getRobotConfig(robotSel.value, profile().mods));
+      autoPreview = A;
+      const notes = [...warnings, ...A.warnings];
+      let bad = false;
+      if (A.start && !validStartPose(getRobotConfig(robotSel.value, profile().mods), 'red', A.start, [])) {
+        notes.unshift("The path's start pose isn't legal for this robot (the whole robot must start inside your KITCHEN) — you'll start where you placed it and drive to the path.");
+        bad = true;
+      }
+      $('auto-summary').textContent = `${route.name} · ${A.duration.toFixed(1)} s`;
+      setAutoMsg(notes.join('\n'), bad);
+    } catch (e) {
+      autoBundle = null;
+      autoRoute = null;
+      $('auto-summary').textContent = 'none';
+      setAutoMsg(String(e.message || e), true);
+    }
+  }
+  if (save)
+    try {
+      if (autoBundle) localStorage.setItem('hh-auto', JSON.stringify(autoBundle));
+      else localStorage.removeItem('hh-auto');
+    } catch {
+      /* too big / storage unavailable: the auto just isn't remembered */
+    }
+  startPicker.draw();
+  if (net.connected) sendHello();
+}
+async function readAutoFiles(list) {
+  const files = [...list].filter((f) => /\.(auto|path)$/i.test(f.name) || (/\.json$/i.test(f.name) && /pathplanner/i.test(f.webkitRelativePath || '')));
+  if (!files.length) return setAutoMsg('No .auto or .path files in that selection.', true);
+  if (files.reduce((n, f) => n + f.size, 0) > 400 * 1024) return setAutoMsg('Those files are too big (400 KB max).', true);
+  autoBundle = { files: await Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() }))), which: null };
+  applyAuto();
+}
+$('auto-files').addEventListener('change', (e) => readAutoFiles(e.target.files).then(() => (e.target.value = '')));
+$('auto-folder').addEventListener('change', (e) => readAutoFiles(e.target.files).then(() => (e.target.value = '')));
+$('auto-clear').addEventListener('click', () => {
+  autoBundle = null;
+  applyAuto();
+});
+$('auto-pick').addEventListener('change', (e) => {
+  if (autoBundle) autoBundle.which = e.target.value;
+  applyAuto();
+});
+try {
+  autoBundle = JSON.parse(localStorage.getItem('hh-auto') || 'null');
+} catch {
+  autoBundle = null;
+}
+for (const el of [robotSel, $('in-load')]) el.addEventListener('change', () => autoBundle && applyAuto(false));
+if (autoBundle) applyAuto(false);
 
 // ------------------------------------------------------------------ buttons
 document.addEventListener('click', (e) => {
@@ -176,6 +259,7 @@ const actions = {
       autoRamp: $('pr-autoramp').checked,
       officialRules: $('pr-official').checked,
       pose: startPoseFor(),
+      auto: autoRoute,
       bots: structuredClone(practiceBots),
     });
   },

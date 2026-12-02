@@ -848,6 +848,13 @@ body.pad-nav :focus {
   outline-offset: 2px;
 }
 
+#auto-msg {
+  white-space: pre-line;
+}
+#auto-msg.bad {
+  color: var(--danger, #e5383b);
+}
+
 /* starting position picker (main menu) */
 #setup-map {
   height: 210px;

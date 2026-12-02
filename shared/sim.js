@@ -2,6 +2,7 @@
 // (online play) and in the browser (offline practice). Fixed 60 Hz step.
 
 import * as F from './field.js';
+import { compileAuto, autoInput } from './pathplanner.js';
 import { pushForce, getRobotConfig, isOneAtATime, reloadsFromHopper, shelfSide, buildFor, hasGripper, hasRearTrader, clawPose, sanitizeLoad } from './robots.js';
 
 export const TICK = 1 / 60;
@@ -391,6 +392,16 @@ export class Match {
         const placed = this.robots.slice(0, this.robots.indexOf(r));
         if (validStartPose(r.cfg, r.alliance, want, placed)) Object.assign(r, want);
       }
+      // a PathPlanner auto: the robot starts on the route's first pose and drives it (alone) through AUTO
+      const route = slots.find((s) => s.id === r.id)?.auto;
+      if (route) {
+        const A = compileAuto(route, r.alliance, r.cfg);
+        if (A.ok) {
+          r.auto = A;
+          const placed = this.robots.slice(0, this.robots.indexOf(r));
+          if (A.start && validStartPose(r.cfg, r.alliance, A.start, placed)) Object.assign(r, A.start);
+        }
+      }
       // Charles chooses where its two preloaded carrots start (two in the claw sit end to end, left + right)
       const load = sanitizeLoad(slots.find((s) => s.id === r.id)?.load);
       if (hasRearTrader(r.cfg.mods) && r.held.length && load !== 'trader2') {
@@ -457,6 +468,7 @@ export class Match {
     this.updatePhase(dt);
     const en = this.enabled;
 
+    if (this.phase === 'auto') for (const r of this.robots) if (r.auto) r.input = autoInput(r.auto, r, this.matchTime);
     for (const r of this.robots) this.updateRobot(r, dt, en);
     this.collideRobots();
     this.updatePieces(dt);
@@ -497,6 +509,7 @@ export class Match {
   }
 
   setPhase(ph) {
+    if (this.phase === 'auto') for (const r of this.robots) if (r.auto) r.input = { mx: 0, my: 0, rot: 0 }; // hand the robot back to its driver
     this.phase = ph;
     this.phaseTime = 0;
     this.emit({ type: 'phase', phase: ph });
@@ -1667,7 +1680,7 @@ export class Match {
   }
 
   roster() {
-    return this.robots.map((r) => ({ id: r.id, alliance: r.alliance, station: r.station, name: r.name, team: r.team, robot: r.robot, mods: r.cfg.mods, bot: r.bot }));
+    return this.robots.map((r) => ({ id: r.id, alliance: r.alliance, station: r.station, name: r.name, team: r.team, robot: r.robot, mods: r.cfg.mods, bot: r.bot, auto: !!r.auto }));
   }
 }
 

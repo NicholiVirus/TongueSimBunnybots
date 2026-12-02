@@ -84,7 +84,7 @@ export class StartPicker {
     if (!this.h.getCfg) return;
     const c = this.ctx;
     const cfg = this.h.getCfg();
-    const p = this.h.getPose();
+    const p = this.h.getRoute?.()?.start || this.h.getPose();
     const px = (x) => (x - X0) * SC;
     const py = (y) => (Y1 - y) * SC;
     c.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -115,7 +115,18 @@ export class StartPicker {
     c.textAlign = 'center';
     c.fillText('DRIVER STATIONS →', 0, 0);
     c.restore();
-    const legal = validStartPose(cfg, 'red', p, []);
+    // the loaded PathPlanner auto's route (alliance view), if any
+    const route = this.h.getRoute?.();
+    if (route?.preview.length) {
+      c.beginPath();
+      route.preview.forEach(([x, y], k) => (k ? c.lineTo(px(x), py(y)) : c.moveTo(px(x), py(y))));
+      c.strokeStyle = '#5ad16a';
+      c.lineWidth = 2;
+      c.setLineDash([6, 4]);
+      c.stroke();
+      c.setLineDash([]);
+    }
+    const legal = validStartPose(cfg, 'red', route?.start || p, []);
     c.save();
     c.translate(px(p.x), py(p.y));
     c.rotate(-p.th);

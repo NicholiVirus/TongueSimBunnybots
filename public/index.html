@@ -59,6 +59,21 @@
             </div>
             <p class="acct-error" id="setup-msg"></p>
           </details>
+          <details class="config wide" id="auto-cfg">
+            <summary>Auto routine (PathPlanner) <span id="auto-summary" class="muted small">none</span></summary>
+            <p class="muted small">
+              Load your PathPlanner <b>.auto</b> and the <b>.path</b> files it uses (or pick the whole <code>deploy/pathplanner</code> folder). The robot starts on the first path's start pose and drives
+              it by itself for the 15 s AUTO, then you take over. Paths are authored for BLUE; RED runs the mirror image. Named commands (ScoreL1, IntakeGround, ElevatorL2, ScoreOven, …) drive the matching
+              actions.
+            </p>
+            <div class="row">
+              <label class="btn tiny ghost">Choose files<input id="auto-files" type="file" multiple accept=".auto,.path,.json" hidden /></label>
+              <label class="btn tiny ghost">Choose folder<input id="auto-folder" type="file" webkitdirectory hidden /></label>
+              <button class="btn tiny ghost" id="auto-clear" type="button">Clear</button>
+            </div>
+            <label class="wide hidden" id="auto-pick-row">Auto <select id="auto-pick"></select></label>
+            <p class="muted small" id="auto-msg"></p>
+          </details>
           <details class="config wide" id="cfg">
             <summary>Mechanisms <span id="cfg-summary" class="muted small"></span></summary>
             <div class="config-grid">
