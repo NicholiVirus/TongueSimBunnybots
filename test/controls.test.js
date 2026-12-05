@@ -79,7 +79,12 @@ test('team layouts follow the robot code and split the controls by seat', () => 
   assert.deepEqual([...roleFields('611', 'driver')].sort(), ['al', 'mx', 'my', 'rot']);
   assert.ok(['in', 'sc', 'ej', 'sp'].every((f) => roleFields('611', 'op').has(f)));
   assert.ok(!roleFields('611', 'op').has('mx'));
-  // 526: one controller in their code — Y = L1, B = stow, triggers = rollers
-  assert.equal(LAYOUTS[526].op[BTN.Y].act, 'sp:l1');
-  assert.equal(LAYOUTS[526].op[BTN.LT].act, 'intake');
+  // 526 (the team's own bindings): triggers = slapdown in/out, bumpers = beltdexer in/out,
+  // B (right) stow, Y (top) L1, X (left) human player, A (bottom) gtake
+  const o = LAYOUTS[526].op;
+  assert.deepEqual(
+    [BTN.LT, BTN.RT, BTN.LB, BTN.RB, BTN.B, BTN.Y, BTN.X, BTN.A].map((b) => o[b].act),
+    ['intake', 'score', 'hp', 'score', 'sp:stow', 'sp:l1', 'hp', 'sp:oven'],
+  );
+  assert.ok(roleFields('526', 'op').has('al') && roleFields('526', 'op').has('sp'));
 });

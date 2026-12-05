@@ -17,7 +17,7 @@ npm start          # http://localhost:3000
 
 Settings → **Controllers**:
 
-- **Button layout**: *Auto* picks from the robot — Charles / Divebomb use **Team 611's robot code** bindings (Saxon Robotics `RobotContainer`: driver A/LB/RB align, B slow, X lock wheels; operator D-pad elevator L1/L2/L3, RB ground intake, B/Y gripper intake/eject, A trader eject), Team 526 uses **526's robot code** (one controller: A ground intake, Y L1, B stow, X transfer, LT/RT rollers, bumpers beltdexer). *Sim default* is the original layout.
+- **Button layout**: *Auto* picks from the robot — Charles / Divebomb use **Team 611's robot code** bindings (Saxon Robotics `RobotContainer`: driver A/LB/RB align, B slow, X lock wheels; operator D-pad elevator L1/L2/L3, RB ground intake, B/Y gripper intake/eject, A trader eject), Team 526 uses **526's own bindings** (one controller: LT/RT slapdown intake/outtake, LB/RB beltdexer intake/outtake, B stow, Y L1, X human player, A gtake). *Sim default* is the original layout.
 - **Driver + operator on one computer**: controller 1 drives (sticks + driver buttons), controller 2 operates (elevator, intake, scoring). "Swap" flips them.
 - **Split across computers / networks**: in a room lobby, a second player presses **Operate** on someone's robot. The driver keeps the sticks; the operator's buttons are added on the server. If the driver leaves, the operator takes over the robot; if the operator leaves, the driver gets full control back.
 

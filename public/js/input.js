@@ -81,23 +81,22 @@ export const LAYOUTS = {
       [BTN.RT]: A('tongue', null),
     },
   },
-  // Team 526 Bunnybots-2026 RobotContainer: ONE controller (port 0) does everything
+  // Team 526's bindings (from the team): ONE controller does everything
   526: {
-    name: 'Team 526 (robot code)',
+    name: 'Team 526',
     driver: {
       [BTN.LEFT]: A('orient', 'Zero gyro → field / robot oriented'),
-      [BTN.L3]: A('align', 'Auto-align (hold, sim)'),
       [BTN.VIEW]: A('camera', 'Camera (sim)'),
     },
     op: {
-      [BTN.B]: A('sp:stow', 'Slapdown stow'),
-      [BTN.Y]: A('sp:l1', 'Slapdown L1'),
-      [BTN.X]: A('sp:oven', 'Transfer (oven height)'),
-      [BTN.A]: A('intake', 'Slapdown to ground + intake (hold)'),
-      [BTN.LT]: A('intake', 'Roller intake (hold)'),
-      [BTN.RT]: A('score', 'Roller outtake → score'),
-      [BTN.RB]: A('score', 'Run beltdexer → score'),
-      [BTN.LB]: A('eject', 'Reverse beltdexer → eject'),
+      [BTN.LT]: A('intake', 'Slapdown intake (hold)'),
+      [BTN.RT]: A('score', 'Slapdown outtake → score'),
+      [BTN.LB]: A('hp', 'Beltdexer intake: load from human player (hold)'),
+      [BTN.RB]: A('score', 'Beltdexer outtake → score'),
+      [BTN.B]: A('sp:stow', 'Stow'),
+      [BTN.Y]: A('sp:l1', 'L1'),
+      [BTN.X]: A('hp', 'Human player: line up at the depot / ramp (hold)'),
+      [BTN.A]: A('sp:oven', 'Gtake (hand-off / oven feed)'),
     },
   },
 };
@@ -118,6 +117,7 @@ export function roleFields(layoutId, role) {
   const f = new Set(role === 'driver' ? ['mx', 'my', 'rot'] : []);
   for (const { act } of Object.values(map)) {
     if (act.startsWith('sp:')) f.add('sp');
+    else if (act === 'hp') f.add('al').add('sp');
     else if (FIELD[act]) f.add(FIELD[act]);
   }
   return f;
@@ -241,6 +241,10 @@ export class Input {
             done.add(n);
             if (act === 'intake' || act === 'align' || act === 'slow' || act === 'brake') {
               if (b(n)) state[act] = true;
+            } else if (act === 'hp') {
+              // human player: stow the intake and hold auto-align to the DEPOT / RAMP so pieces load into the beltdexer
+              if (b(n)) state.align = true;
+              if (edge(n)) this.setSp('stow');
             } else if (act === 'score') {
               if (b(n)) state.score = true;
               if (edge(n)) this.scoreHold = 6;
