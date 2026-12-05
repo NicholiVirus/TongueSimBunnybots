@@ -848,6 +848,12 @@ body.pad-nav :focus {
   outline-offset: 2px;
 }
 
+/* operator seat in the lobby */
+.op-line {
+  display: block;
+  color: var(--accent);
+}
+
 #auto-msg {
   white-space: pre-line;
 }

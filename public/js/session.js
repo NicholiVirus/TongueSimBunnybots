@@ -200,6 +200,7 @@ export class NetSession {
     this.roster = start.roster;
     this.you = start.you;
     this.me = this.roster.find((r) => r.id === this.you) || null;
+    this.role = start.role || 'driver'; // 'op': you run the mechanisms of a robot a teammate drives
     this.cfg = this.me ? getRobotConfig(this.me.robot, this.me.mods) : null;
     this.cfgs = new Map(this.roster.map((r) => [r.id, getRobotConfig(r.robot, r.mods)]));
     this.interp = new Interp();
@@ -260,7 +261,7 @@ export class NetSession {
     const base = { cfg: this.cfg, alliance: this.me.alliance, ovenRear: !!(e[6] & 128), x: e[1], y: e[2], th: e[3], elev: e[4], elevTarget: e[11], vx: e[7], vy: e[8], w: e[9] };
     const ack = e[10];
     this.pending = this.pending.filter((p) => p.seq > ack);
-    if (this.me?.auto && s.ph === 'auto') {
+    if (this.role === 'op' || (this.me?.auto && s.ph === 'auto')) {
       // a PathPlanner auto drives the robot on the server: follow it, don't predict your own (idle) keys
       this.pending = [];
       this.off = { x: 0, y: 0, th: 0 };
@@ -292,7 +293,7 @@ export class NetSession {
     inp.at = (performance.now() / 1000) * 60 + (this.clock ?? 0) + (this.net.rtt / 1000) * 60 + 2;
     this.net.send({ t: 'in', i: [inp] });
     const latest = this.interp.latest;
-    if (this.pred && latest && !(this.me?.auto && latest.ph === 'auto')) {
+    if (this.pred && latest && this.role !== 'op' && !(this.me?.auto && latest.ph === 'auto')) {
       const me = latest.r.find((q) => q[0] === this.you);
       this.predictStep(this.pred, inp, this.enabledFor(inp, latest, me));
       this.pending.push({ seq: inp.seq, inp });

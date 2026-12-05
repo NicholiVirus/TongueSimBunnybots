@@ -13,6 +13,14 @@ npm start          # http://localhost:3000
 - **Quick Play / Create Room / Join** use the Node server: share the 4-letter room code or the invite link (`/?room=CODE`).
 - Requires Node 18+.
 
+## Controllers: team layouts, driver + operator
+
+Settings → **Controllers**:
+
+- **Button layout**: *Auto* picks from the robot — Charles / Divebomb use **Team 611's robot code** bindings (Saxon Robotics `RobotContainer`: driver A/LB/RB align, B slow, X lock wheels; operator D-pad elevator L1/L2/L3, RB ground intake, B/Y gripper intake/eject, A trader eject), Team 526 uses **526's robot code** (one controller: A ground intake, Y L1, B stow, X transfer, LT/RT rollers, bumpers beltdexer). *Sim default* is the original layout.
+- **Driver + operator on one computer**: controller 1 drives (sticks + driver buttons), controller 2 operates (elevator, intake, scoring). "Swap" flips them.
+- **Split across computers / networks**: in a room lobby, a second player presses **Operate** on someone's robot. The driver keeps the sticks; the operator's buttons are added on the server. If the driver leaves, the operator takes over the robot; if the operator leaves, the driver gets full control back.
+
 ## PathPlanner autos
 
 Main menu → **Auto routine (PathPlanner)**: choose your `.auto` and the `.path` files it uses (or the whole `src/main/deploy/pathplanner` folder). In AUTO the robot starts on the first path's start pose and drives the route by itself (the driver is locked out for the 15 s), then you get control in TELEOP. Works offline and in rooms.

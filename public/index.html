@@ -288,6 +288,7 @@
         </div>
         <div>
           <h4>Gamepad (Xbox layout)</h4>
+          <p class="small muted">Sim default layout. Team 611 / 526 robot-code layouts and driver + operator controllers: Settings → Controllers.</p>
           <table class="keys">
             <tr><td>Left stick</td><td>Drive</td></tr>
             <tr><td>Right stick</td><td>Rotate</td></tr>
@@ -364,6 +365,26 @@
         <label class="check"><input type="checkbox" data-setting="minimap" /> Show mini-map</label>
         <label class="check"><input type="checkbox" data-setting="sound" /> Sound effects</label>
       </div>
+      <h3>Controllers</h3>
+      <div class="form-grid">
+        <label>Controllers on this computer
+          <select data-setting="padMode">
+            <option value="combined">One driver (every controller does everything)</option>
+            <option value="split">Driver + operator (controller 1 drives, controller 2 operates)</option>
+          </select>
+        </label>
+        <label>Button layout
+          <select data-setting="padLayout">
+            <option value="auto">Auto (from the robot: 611 for Charles / Divebomb, 526 for 526)</option>
+            <option value="sim">Sim default</option>
+            <option value="611">Team 611 robot code</option>
+            <option value="526">Team 526 robot code</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" data-setting="padSwap" /> Swap driver / operator controllers</label>
+      </div>
+      <p class="small muted">Online, a second person can run your robot's mechanisms from another computer or network: in the room lobby they press <b>Operate</b> on your robot.</p>
+      <div id="pad-help"></div>
     </template>
 
     <script type="module" src="/js/main.js"></script>

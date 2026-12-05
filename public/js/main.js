@@ -2,7 +2,7 @@ import { TICK, validStartPose } from '/shared/sim.js';
 import { importPathPlanner, compileAuto } from '/shared/pathplanner.js';
 import { ROBOTS, ROBOT_IDS, getRobotConfig, sanitizeMods, modsLabel, randomMods, MECHS, TEAM_LOCKS, buildFor, sanitizeLoad } from '/shared/robots.js';
 import { SceneView } from './render/scene.js';
-import { Input } from './input.js';
+import { Input, LAYOUTS, layoutFor, layoutHelp } from './input.js';
 import { Hud, renderResults } from './hud.js';
 import { Audio } from './audio.js';
 import { Net } from './net.js';
@@ -18,7 +18,20 @@ let autoPreview = null; // compiled for RED = alliance view: { start, preview },
 
 // ------------------------------------------------------------------ persistent settings
 const DEFAULT_TEAM = '611';
-const DEFAULTS = { name: '', team: DEFAULT_TEAM, robot: 'team', camera: 'chase', quality: 'high', fieldOriented: true, autoStow: true, minimap: true, sound: true };
+const DEFAULTS = {
+  name: '',
+  team: DEFAULT_TEAM,
+  robot: 'team',
+  camera: 'chase',
+  quality: 'high',
+  fieldOriented: true,
+  autoStow: true,
+  minimap: true,
+  sound: true,
+  padMode: 'combined',
+  padSwap: false,
+  padLayout: 'auto',
+};
 function loadSettings() {
   try {
     return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('hh-settings') || '{}') };
@@ -309,6 +322,7 @@ const actions = {
   'fill-bots': () => net.send({ t: 'fillBots' }),
   start: () => net.send({ t: 'start' }),
   'take-slot': (b) => net.send({ t: 'slot', slot: b.dataset.slot }),
+  'op-slot': (b) => net.send({ t: 'slot', slot: b.dataset.slot, role: 'op' }),
   'add-bot': (b) => net.send({ t: 'bot', slot: b.dataset.slot, add: true, robot: POOL[Math.floor(Math.random() * POOL.length)] }),
   'remove-bot': (b) => net.send({ t: 'bot', slot: b.dataset.slot, add: false }),
   kick: (b) => net.send({ t: 'kick', pid: b.dataset.pid }),
@@ -374,11 +388,48 @@ function status(msg) {
   $('net-status').textContent = msg;
 }
 
+// ------------------------------------------------------------------ controllers
+// which robot you're controlling (the one you drive or operate), its button layout, and your seat on it
+function controlRobot() {
+  const s = app.session;
+  return s?.roster?.find((r) => r.id === s.you)?.robot || robotSel.value;
+}
+function controlRole() {
+  const s = app.session;
+  if (!s || s.local) return 'both';
+  if (s.role === 'op') return 'op';
+  return app.room?.slots?.[s.you]?.op ? 'driver' : 'both'; // a teammate is operating: you only drive
+}
+function syncPads() {
+  input.padMode = settings.padMode;
+  input.padSwap = !!settings.padSwap;
+  input.layout = layoutFor(settings.padLayout, controlRobot());
+}
+function renderPadHelp() {
+  const box = $('modal-body').querySelector('#pad-help');
+  if (!box) return;
+  syncPads();
+  const split = settings.padMode === 'split';
+  const pads = input.padRoles.length
+    ? input.padRoles
+        .map((p) => `Pad ${p.index + 1}: <b>${{ both: 'driver + operator', driver: 'DRIVER', op: 'OPERATOR', spare: 'not used' }[p.role]}</b> <span class="muted">${esc(p.id.slice(0, 32))}</span>`)
+        .join('<br>')
+    : 'No controller detected — press a button on it.';
+  const rows = layoutHelp(input.layout, split)
+    .map(([who, btn, what]) => `<tr>${split ? `<td>${who}</td>` : ''}<td>${esc(btn)}</td><td>${esc(what)}</td></tr>`)
+    .join('');
+  box.innerHTML = `<p class="small">${pads}</p><p class="small muted">Layout: <b>${esc(LAYOUTS[input.layout].name)}</b> for ${esc(getRobotConfig(controlRobot()).name)}</p><table class="keys">${rows}</table>`;
+}
+window.addEventListener('gamepadconnected', () => renderPadHelp());
+window.addEventListener('gamepaddisconnected', () => renderPadHelp());
+syncPads();
+
 // ------------------------------------------------------------------ modal + settings
 function openModal(tplId) {
   app.overlayReturn = [...SCREENS].find((s) => !$(s).classList.contains('hidden')) || null;
   $('modal-body').innerHTML = '';
   $('modal-body').appendChild($(tplId).content.cloneNode(true));
+  renderPadHelp();
   for (const el of $('modal-body').querySelectorAll('[data-setting]')) {
     const k = el.dataset.setting;
     if (el.type === 'checkbox') el.checked = !!settings[k];
@@ -387,6 +438,7 @@ function openModal(tplId) {
       settings[k] = el.type === 'checkbox' ? el.checked : el.value;
       saveSettings();
       applySettings();
+      renderPadHelp();
     });
   }
   show('modal');
@@ -498,6 +550,7 @@ net.on('start', (msg) => {
   app.session = new NetSession(net, msg);
   beginMatchView();
   if (!msg.you) hud.hint('Spectating — press C to change camera');
+  else if (msg.role === 'op') hud.hint('You are the OPERATOR — elevator, intake and scoring; your teammate drives');
 });
 net.on('snap', (msg) => app.session && !app.session.local && app.session.onSnap(msg));
 net.on('results', (msg) => {
@@ -561,6 +614,14 @@ function renderLobby(room) {
         if (me) {
           btns = `<select class="robot-pick">${ROBOT_IDS.map((r) => `<option value="${r}" ${r === sl.robot ? 'selected' : ''}>${esc(ROBOTS[r].name)}</option>`).join('')}</select>`;
         }
+        // second person on this robot: the OPERATOR (from any computer / network)
+        if (sl.op) {
+          const meOp = sl.op.pid === net.id;
+          if (meOp) div.classList.add('me');
+          who += `<span class="op-line">🎮 Operator: ${esc(sl.op.name)}${meOp ? ' (you)' : ''}</span>`;
+          if (meOp) btns = `<button class="btn tiny ghost" data-action="spectate">Leave</button>`;
+          else if (isHost) btns += ` <button class="btn tiny ghost" data-action="kick" data-pid="${sl.op.pid}">Kick op</button>`;
+        } else if (!me) btns += ` <button class="btn tiny ghost" data-action="op-slot" data-slot="${id}" title="Run the elevator / intake / scoring while ${esc(sl.name)} drives">Operate</button>`;
       }
       div.innerHTML = `<div class="st">${n}</div><div class="who">${who}</div>${btns}`;
       box.appendChild(div);
@@ -760,10 +821,12 @@ function pumpTicks() {
   acc += dt;
   if (acc < TICK) return;
   let n = 0;
+  syncPads();
+  const role = controlRole();
   const me = s.you ? s.view(now / 1000, 1)?.robots.get(s.you) : null;
   while (acc >= TICK && n++ < 30) {
     acc -= TICK;
-    const inp = input.sample({ forward: scene.controlForward(), heading: me?.th ?? 0, fieldOriented: settings.fieldOriented, autoStow: settings.autoStow });
+    const inp = input.sample({ forward: scene.controlForward(), heading: me?.th ?? 0, fieldOriented: settings.fieldOriented, autoStow: settings.autoStow, role });
     s.tick(inp);
   }
   if (acc > TICK) acc = 0;

@@ -47,7 +47,7 @@ export class Room {
     if (!this.host) this.host = player.id;
     if (this.phase === 'lobby') {
       const s = this.freeSlot();
-      if (s) this.slots[s] = { type: 'human', pid: player.id };
+      if (s) this.slots[s] = { type: 'human', pid: player.id, op: null };
     }
     this.sendChat(null, `${player.name} joined`);
     this.broadcastRoom();
@@ -60,6 +60,13 @@ export class Room {
     player.room = null;
     for (const s of SLOT_IDS) {
       const sl = this.slots[s];
+      if (sl && sl.type === 'human' && sl.op === player.id) sl.op = null; // the operator left: the driver gets full control
+      if (sl && sl.type === 'human' && sl.pid === player.id && sl.op) {
+        // the driver left: their operator takes over the whole robot
+        sl.pid = sl.op;
+        sl.op = null;
+        continue;
+      }
       if (sl && sl.type === 'human' && sl.pid === player.id) {
         // mid-match, a bot takes over the robot; in the lobby the slot opens up
         if (this.match && this.phase === 'match') {
@@ -83,19 +90,37 @@ export class Room {
     return SLOT_IDS.find((s) => this.slots[s]?.type === 'human' && this.slots[s].pid === pid) || null;
   }
 
+  // the robot this player operates (second controller: elevator, intake, scoring) for someone else's driving
+  opSlotOf(pid) {
+    return SLOT_IDS.find((s) => this.slots[s]?.type === 'human' && this.slots[s].op === pid) || null;
+  }
+
+  leaveSeats(pid) {
+    const cur = this.slotOf(pid);
+    if (cur) this.slots[cur] = this.slots[cur].op ? { type: 'human', pid: this.slots[cur].op, op: null } : null;
+    const op = this.opSlotOf(pid);
+    if (op) this.slots[op].op = null;
+  }
+
   handle(player, msg) {
     const isHost = player.id === this.host;
     switch (msg.t) {
       case 'slot': {
         if (this.phase !== 'lobby') return;
-        const cur = this.slotOf(player.id);
-        if (msg.slot === 'spec') {
-          if (cur) this.slots[cur] = null;
-        } else if (SLOT_IDS.includes(msg.slot)) {
+        if (msg.slot === 'spec') this.leaveSeats(player.id);
+        else if (SLOT_IDS.includes(msg.slot)) {
           const target = this.slots[msg.slot];
-          if (target && target.type === 'human') return;
-          if (cur) this.slots[cur] = null;
-          this.slots[msg.slot] = { type: 'human', pid: player.id };
+          if (msg.role === 'op') {
+            // OPERATOR seat on a robot someone else drives (from another computer / network)
+            if (target?.type !== 'human' || target.op || target.pid === player.id) return;
+            this.leaveSeats(player.id);
+            if (this.slots[msg.slot]?.type !== 'human') return; // (we were its driver and it emptied)
+            this.slots[msg.slot].op = player.id;
+          } else {
+            if (target && target.type === 'human') return;
+            this.leaveSeats(player.id);
+            this.slots[msg.slot] = { type: 'human', pid: player.id, op: null };
+          }
         }
         this.broadcastRoom();
         break;
@@ -175,6 +200,9 @@ export class Room {
         p.idle = 0;
         p.owed = 0;
         p.filling = true;
+        const op = sl.op && this.players.get(sl.op);
+        if (op) Object.assign(op, { queue: [], lastInput: {}, idle: 0, owed: 0, filling: true });
+        else sl.op = null;
       } else {
         slots.push({ id: s, alliance, station, robot: sl.robot, mods: sl.mods, name: sl.name || 'Bot', team: sl.team || 'BOT', bot: true });
         this.bots.push(new Bot(s));
@@ -191,7 +219,14 @@ export class Room {
 
   sendStart(p) {
     // include a full snapshot so a late joiner can render before the next keyframe
-    p.send({ t: 'start', roster: this.match.roster(), you: this.slotOf(p.id), code: this.code, snap: { ...this.match.snapshot(), kf: 1 } });
+    p.send({
+      t: 'start',
+      roster: this.match.roster(),
+      you: this.slotOf(p.id) || this.opSlotOf(p.id),
+      role: this.opSlotOf(p.id) ? 'op' : 'driver',
+      code: this.code,
+      snap: { ...this.match.snapshot(), kf: 1 },
+    });
   }
 
   // Delta-encode a snapshot: pieces that haven't changed, and an unchanged score/inventory, are left
@@ -307,7 +342,8 @@ export class Room {
       if (sl?.type !== 'human') continue;
       const p = this.players.get(sl.pid);
       if (!p) continue;
-      m.setInput(s, this.nextInput(p));
+      const op = sl.op && this.players.get(sl.op);
+      m.setInput(s, op ? mergeOperator(this.nextInput(p), this.nextInput(op)) : this.nextInput(p));
     }
     for (const b of this.bots) b.update(m, TICK);
     m.step(TICK);
@@ -336,10 +372,11 @@ export class Room {
       else if (sl.type === 'bot') slots[s] = { type: 'bot', robot: sl.robot, mods: buildFor(sl.robot, sl.team, sl.mods), name: sl.name || 'Bot' };
       else {
         const p = this.players.get(sl.pid);
-        slots[s] = p ? { type: 'human', pid: p.id, name: p.name, team: p.team, robot: p.robot, mods: buildFor(p.robot, p.team, p.mods) } : null;
+        const op = sl.op && this.players.get(sl.op);
+        slots[s] = p ? { type: 'human', pid: p.id, name: p.name, team: p.team, robot: p.robot, mods: buildFor(p.robot, p.team, p.mods), op: op ? { pid: op.id, name: op.name } : null } : null;
       }
     }
-    const seated = new Set(SLOT_IDS.map((s) => this.slots[s]?.pid).filter(Boolean));
+    const seated = new Set(SLOT_IDS.flatMap((s) => [this.slots[s]?.pid, this.slots[s]?.op]).filter(Boolean));
     return {
       code: this.code,
       host: this.host,
@@ -364,6 +401,20 @@ export class Room {
   sendError(p, msg) {
     p?.send({ t: 'error', msg });
   }
+}
+
+// One robot, two people: the DRIVER drives (and owns the robot's input stream / prediction); the OPERATOR's
+// buttons are added on top. Each client only sends its own role's controls, so the buttons just combine.
+export function mergeOperator(d, o) {
+  return {
+    ...d,
+    intake: !!(d.intake || o.intake),
+    score: !!(d.score || o.score),
+    eject: !!(d.eject || o.eject),
+    align: !!(d.align || o.align),
+    tongue: !!(d.tongue || o.tongue),
+    sp: o.sp || d.sp || null,
+  };
 }
 
 function sanitizeInput(i) {
