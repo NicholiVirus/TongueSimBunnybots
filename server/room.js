@@ -160,7 +160,7 @@ export class Room {
         break;
       }
       case 'start':
-        if (isHost && this.phase !== 'match') this.start();
+        if (isHost) this.start(); // (mid-match: the host restarts it)
         break;
       case 'lobby':
         if (isHost && this.phase !== 'lobby') this.toLobby();

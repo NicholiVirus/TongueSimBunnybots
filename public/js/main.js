@@ -294,6 +294,10 @@ const actions = {
       app.session.reset();
       beginMatchView();
     } else if (app.room?.host === net.id) net.send({ t: 'start' });
+    else {
+      $('pause-note').textContent = 'Only the room host can restart an online match.';
+      return;
+    }
     resume();
   },
   quit: () => quitToMenu(),

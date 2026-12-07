@@ -260,14 +260,28 @@ export class NetSession {
   reconcile(e, s) {
     const base = { cfg: this.cfg, alliance: this.me.alliance, ovenRear: !!(e[6] & 128), x: e[1], y: e[2], th: e[3], elev: e[4], elevTarget: e[11], vx: e[7], vy: e[8], w: e[9] };
     const ack = e[10];
-    this.pending = this.pending.filter((p) => p.seq > ack);
-    if (this.role === 'op' || (this.me?.auto && s.ph === 'auto')) {
-      // a PathPlanner auto drives the robot on the server: follow it, don't predict your own (idle) keys
-      this.pending = [];
+    if (this.mechOnly(s)) {
+      // Someone else moves the robot (your teammate drives, or a PathPlanner auto): it's drawn from the smooth
+      // interpolated stream like every other robot. Only its ELEVATOR is predicted, from your own buttons that
+      // the server can't have applied yet (the server acks the driver's inputs, not yours, so go by time).
+      const horizon = performance.now() - (this.net.rtt + (this.delay / 60) * 1000 + 60);
+      this.pending = this.pending.filter((p) => p.t > horizon);
+      const prev = this.pred;
+      if (prev && prev.cfg === base.cfg) {
+        // keep our own elevator (it moves every tick in tick()); take the server's target once our presses have
+        // reached it, and only jump when we're clearly wrong (e.g. the move was refused)
+        const settled = !this.pending.length;
+        const agree = base.elevTarget === prev.elevTarget && Math.abs(prev.elev - base.elev) < 0.3;
+        if (!settled || agree) {
+          base.elev = prev.elev;
+          base.elevTarget = settled ? base.elevTarget : prev.elevTarget;
+        }
+      }
       this.off = { x: 0, y: 0, th: 0 };
       this.pred = base;
       return;
     }
+    this.pending = this.pending.filter((p) => p.seq > ack);
     for (const p of this.pending) this.predictStep(base, p.inp, this.enabledFor(p.inp, s, e));
     if (this.pred) {
       const ex = this.pred.x + this.off.x - base.x;
@@ -293,7 +307,11 @@ export class NetSession {
     inp.at = (performance.now() / 1000) * 60 + (this.clock ?? 0) + (this.net.rtt / 1000) * 60 + 2;
     this.net.send({ t: 'in', i: [inp] });
     const latest = this.interp.latest;
-    if (this.pred && latest && this.role !== 'op' && !(this.me?.auto && latest.ph === 'auto')) {
+    if (this.pred && latest && this.mechOnly(latest)) {
+      this.stepElev(this.pred, toSimInput(inp), this.enabledFor(inp, latest, null) === true);
+      if (inp.sp) this.pending.push({ t: performance.now(), inp: { sp: inp.sp } });
+      if (this.pending.length > 120) this.pending.shift();
+    } else if (this.pred && latest) {
       const me = latest.r.find((q) => q[0] === this.you);
       this.predictStep(this.pred, inp, this.enabledFor(inp, latest, me));
       this.pending.push({ seq: inp.seq, inp });
@@ -305,9 +323,21 @@ export class NetSession {
     this.off.th *= k;
   }
 
+  // you don't move this robot right now (operator seat, or your PathPlanner auto is running)
+  mechOnly(snap) {
+    return this.role === 'op' || (!!this.me?.auto && snap?.ph === 'auto');
+  }
+
+  // the elevator part of predictStep
+  stepElev(r, si, en) {
+    const e = this.cfg.elevator;
+    if (en && si.sp && !rampPick(r, si, this.me.alliance) && e.setpoints[si.sp] !== undefined && e.setpoints[si.sp] <= e.max + 1e-6) r.elevTarget = si.sp;
+    const target = Math.min(e.max, Math.max(e.min, e.setpoints[r.elevTarget] ?? e.min));
+    r.elev += Math.max(-e.speed * TICK, Math.min(e.speed * TICK, target - r.elev));
+  }
+
   // Same drivetrain + elevator model as the server, so your robot (and its elevator) respond instantly.
   predictStep(r, inp, en) {
-    const e = this.cfg.elevator;
     const si = toSimInput(inp);
     if (en === 'setup') {
       const others = (this.interp.latest?.r || []).filter((q) => q[0] !== this.you && this.cfgs.has(q[0])).map((q) => ({ x: q[1], y: q[2], th: q[3], cfg: this.cfgs.get(q[0]) }));
@@ -315,9 +345,7 @@ export class NetSession {
       return setupMove(r, si, TICK, others);
     }
     // (1/2/3 while aligned at the ramp ask for cakes instead of moving the elevator)
-    if (en && si.sp && !rampPick(r, si, this.me.alliance) && e.setpoints[si.sp] !== undefined && e.setpoints[si.sp] <= e.max + 1e-6) r.elevTarget = si.sp;
-    const target = Math.min(e.max, Math.max(e.min, e.setpoints[r.elevTarget] ?? e.min));
-    r.elev += Math.max(-e.speed * TICK, Math.min(e.speed * TICK, target - r.elev));
+    this.stepElev(r, si, en);
     driveStep(r, assistInput(r, si, this.me.alliance), TICK, en);
     collideRobotStatic(r);
     this.collideOthers(r);
@@ -361,7 +389,14 @@ export class NetSession {
     this.frames = (this.frames || 0) + 1;
     if (tk > latest.tk) this.lateFrames = (this.lateFrames || 0) + 1; // buffer ran dry (extrapolating)
     const v = this.interp.sample(tk, MAX_EXTRAP);
-    if (this.you && this.pred) {
+    if (this.you && this.pred && this.mechOnly(latest)) {
+      // smooth interpolated position like the other robots; only the elevator is yours
+      const me = v.robots.get(this.you);
+      if (me) {
+        me.elev = this.pred.elev;
+        me.elevTarget = this.pred.elevTarget;
+      }
+    } else if (this.you && this.pred) {
       const me = v.robots.get(this.you);
       const le = latest.r.find((q) => q[0] === this.you);
       if (me && le) {

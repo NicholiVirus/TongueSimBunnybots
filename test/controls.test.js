@@ -88,3 +88,25 @@ test('team layouts follow the robot code and split the controls by seat', () => 
   );
   assert.ok(roleFields('526', 'op').has('al') && roleFields('526', 'op').has('sp'));
 });
+
+test('the host can restart an online match while it is running', () => {
+  const room = new Room('RSTR');
+  const h = fake('h1', 'Host');
+  const g = fake('g1', 'Guest');
+  room.add(h);
+  room.add(g);
+  room.handle(h, { t: 'start' });
+  room.stop();
+  for (let i = 0; i < 600; i++) room.tick();
+  const old = room.match;
+  assert.ok(old.time > 9);
+  room.handle(g, { t: 'start' }); // not the host: ignored
+  room.stop();
+  assert.equal(room.match, old);
+  room.handle(h, { t: 'start' });
+  room.stop();
+  assert.notEqual(room.match, old);
+  assert.equal(room.match.time, 0);
+  assert.equal(room.phase, 'match');
+  assert.equal(g.sent.filter((m) => m.t === 'start').length, 2);
+});
