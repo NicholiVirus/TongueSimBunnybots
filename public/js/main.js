@@ -31,6 +31,8 @@ const DEFAULTS = {
   padMode: 'combined',
   padSwap: false,
   padLayout: 'auto',
+  station: 2, // your driver station (1 = scoring-table end)
+  dsView: 'robot', // which driver station the Driver-station camera stands at
 };
 function loadSettings() {
   try {
@@ -127,9 +129,18 @@ const profile = () => ({
   load: sanitizeLoad($('in-load').value),
   pose: startPoseFor(),
   auto: autoRoute,
+  station: Number($('in-station').value) || 2,
   mods: buildLock() ? sanitizeMods(MECHS[settings.mods?.mech] ? settings.mods : null) : readMods(),
 });
-for (const el of [$('in-name'), $('in-team'), robotSel, $('in-load')]) {
+// your DRIVER STATION: practice puts you there, rooms seat you there when it's free
+$('in-station').value = String(settings.station || 2);
+$('pr-station').value = String(settings.station || 2);
+$('pr-station').addEventListener('change', () => {
+  $('in-station').value = $('pr-station').value;
+  $('in-station').dispatchEvent(new Event('change'));
+});
+$('in-station').addEventListener('change', () => ($('pr-station').value = $('in-station').value));
+for (const el of [$('in-name'), $('in-team'), robotSel, $('in-load'), $('in-station')]) {
   el.addEventListener('change', () => {
     const { auto: _auto, ...saved } = profile();
     Object.assign(settings, saved);
@@ -486,9 +497,24 @@ function startLocal(opts) {
   beginMatchView();
 }
 
+// in a match: which driver station the Driver-station camera stands at (default: your robot's)
+function applyDsView() {
+  const v = Number(settings.dsView);
+  const mine = app.session?.roster?.find((r) => r.id === app.session.you)?.station || settings.station || 2;
+  scene.station = v >= 1 && v <= 3 ? v : mine;
+  scene.snapCamera = true;
+}
+$('ds-view').value = String(settings.dsView || 'robot');
+$('ds-view').addEventListener('change', () => {
+  settings.dsView = $('ds-view').value;
+  saveSettings();
+  applyDsView();
+});
+
 function beginMatchView() {
   const s = app.session;
   scene.setMatch(s.roster, s.you, settings.camera);
+  applyDsView();
   app.rosterById = new Map(s.roster.map((r) => [r.id, r]));
   app.paused = false;
   app.resultsShown = false;

@@ -110,3 +110,16 @@ test('the host can restart an online match while it is running', () => {
   assert.equal(room.phase, 'match');
   assert.equal(g.sent.filter((m) => m.t === 'start').length, 2);
 });
+
+test('rooms seat you at your preferred driver station when it is free', () => {
+  const room = new Room('DSTN');
+  const a = Object.assign(fake('a', 'A'), { station: 3 });
+  const b = Object.assign(fake('b', 'B'), { station: 3 });
+  const c = Object.assign(fake('c', 'C'), { station: 3 });
+  const d = fake('d', 'D');
+  for (const p of [a, b, c, d]) room.add(p);
+  assert.equal(room.slotOf('a'), 'red3');
+  assert.equal(room.slotOf('b'), 'blue3');
+  assert.equal(room.slotOf('c'), 'red1'); // both station 3s taken: next free
+  assert.equal(room.slotOf('d'), 'blue1');
+});

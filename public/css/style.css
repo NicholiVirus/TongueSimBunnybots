@@ -1092,3 +1092,10 @@ details.fixed .config-grid {
 .screen > .panel {
   margin: auto 0;
 }
+
+/* pause menu: which driver station the camera stands at */
+.ds-view {
+  display: block;
+  margin: 0 0 10px;
+  text-align: left;
+}

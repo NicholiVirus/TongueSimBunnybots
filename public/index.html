@@ -34,6 +34,9 @@
         <div class="profile">
           <label>Driver name<input id="in-name" maxlength="20" placeholder="Driver" /></label>
           <label>Team #<input id="in-team" maxlength="5" inputmode="numeric" placeholder="611" /></label>
+          <label>Driver station
+            <select id="in-station"><option value="1">Station 1 (by the table)</option><option value="2">Station 2 (middle)</option><option value="3">Station 3 (far end)</option></select>
+          </label>
           <label class="wide">Robot<select id="in-robot"></select></label>
           <p id="robot-blurb" class="muted small"></p>
           <label class="wide" id="load-row">Starting load (Charles)
@@ -228,6 +231,9 @@
       <div class="panel narrow center">
         <h2>Paused</h2>
         <p class="muted small" id="pause-note"></p>
+        <label class="ds-view">Stand at
+          <select id="ds-view"><option value="robot">Your robot's driver station</option><option value="1">Driver station 1</option><option value="2">Driver station 2</option><option value="3">Driver station 3</option></select>
+        </label>
         <div class="col">
           <button class="btn primary" data-action="resume">Resume</button>
           <button class="btn" data-action="restart">Restart Match</button>

@@ -35,9 +35,10 @@ export class Room {
     return this.players.size;
   }
 
-  freeSlot() {
-    // fill alliances evenly
+  freeSlot(station) {
+    // your preferred driver station first (either alliance), then fill the alliances evenly
     const order = ['red1', 'blue1', 'red2', 'blue2', 'red3', 'blue3'];
+    if (station) order.sort((a, b) => (b.endsWith(String(station)) ? 1 : 0) - (a.endsWith(String(station)) ? 1 : 0));
     return order.find((s) => !this.slots[s] || this.slots[s].type === 'bot');
   }
 
@@ -46,7 +47,7 @@ export class Room {
     player.room = this;
     if (!this.host) this.host = player.id;
     if (this.phase === 'lobby') {
-      const s = this.freeSlot();
+      const s = this.freeSlot(player.station);
       if (s) this.slots[s] = { type: 'human', pid: player.id, op: null };
     }
     this.sendChat(null, `${player.name} joined`);

@@ -75,6 +75,7 @@ wss.on('connection', (ws) => {
         if (ROBOTS[msg.robot]) player.robot = msg.robot;
         if (msg.mods) player.mods = sanitizeMods(msg.mods);
         if (msg.load) player.load = sanitizeLoad(msg.load);
+        if ([1, 2, 3].includes(msg.station)) player.station = msg.station; // preferred driver station
         if ('auto' in msg) player.auto = msg.auto ? sanitizeRoute(msg.auto) : null; // PathPlanner auto (validated)
         if (msg.pose && [msg.pose.x, msg.pose.y, msg.pose.th].every(Number.isFinite)) player.pose = { x: msg.pose.x, y: msg.pose.y, th: msg.pose.th };
         break;
