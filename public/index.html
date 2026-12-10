@@ -63,18 +63,18 @@
             <p class="acct-error" id="setup-msg"></p>
           </details>
           <details class="config wide" id="auto-cfg">
-            <summary>Auto routine (PathPlanner) <span id="auto-summary" class="muted small">none</span></summary>
+            <summary>Auto routine (BLine) <span id="auto-summary" class="muted small">none</span></summary>
             <p class="muted small">
-              Load your PathPlanner <b>.auto</b> and the <b>.path</b> files it uses (or pick the whole <code>deploy/pathplanner</code> folder). The robot starts on the first path's start pose and drives
-              it by itself for the 15 s AUTO, then you take over. Paths are authored for BLUE; RED runs the mirror image. Named commands (ScoreL1, IntakeGround, ElevatorL2, ScoreOven, …) drive the matching
-              actions.
+              Your robot runs this by itself for the 15 s AUTO, then you take over. It starts on the first path's start pose. Paths are BLine (Team 611's path library), authored for BLUE; RED runs the mirror image.
             </p>
+            <label class="wide">Auto <select id="auto-pick"></select></label>
             <div class="row">
-              <label class="btn tiny ghost">Choose files<input id="auto-files" type="file" multiple accept=".auto,.path,.json" hidden /></label>
-              <label class="btn tiny ghost">Choose folder<input id="auto-folder" type="file" webkitdirectory hidden /></label>
-              <button class="btn tiny ghost" id="auto-clear" type="button">Clear</button>
+              <button class="btn tiny" id="auto-build" type="button">Auto builder…</button>
+              <button class="btn tiny ghost" id="auto-edit" type="button" title="Open this auto in the builder (team autos open as a copy)">Edit / copy</button>
+              <label class="btn tiny ghost" title="BLine path .json files, .auto routines, or a .bline.json from the builder">Import files<input id="auto-files" type="file" multiple accept=".auto,.json" hidden /></label>
+              <label class="btn tiny ghost" title="A deploy/autos folder">Import folder<input id="auto-folder" type="file" webkitdirectory hidden /></label>
+              <button class="btn tiny ghost" id="auto-del" type="button">Delete</button>
             </div>
-            <label class="wide hidden" id="auto-pick-row">Auto <select id="auto-pick"></select></label>
             <p class="muted small" id="auto-msg"></p>
           </details>
           <details class="config wide" id="cfg">
@@ -258,6 +258,57 @@
         <div class="row end">
           <button class="btn ghost" data-action="quit">Main Menu</button>
           <button class="btn primary" data-action="again">Play Again</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== AUTO BUILDER -->
+    <section id="builder" class="screen hidden">
+      <div class="panel builder-panel">
+        <div class="builder-head">
+          <h2>Auto builder</h2>
+          <input id="ab-name" maxlength="40" aria-label="Auto name" />
+          <div class="row">
+            <button class="btn tiny" id="ab-sim" type="button" title="Run it on its own on the field (your robot, blue alliance)">▶ Simulate</button>
+            <button class="btn tiny primary" id="ab-try" type="button">Try in practice</button>
+            <button class="btn tiny" id="ab-use" type="button">Save &amp; use</button>
+            <button class="btn tiny ghost" id="ab-save" type="button">Save</button>
+            <button class="btn tiny ghost" id="ab-export" type="button" title="BLine path files + a .auto routine + a re-importable bundle">Export</button>
+            <button class="btn tiny ghost" id="ab-close" type="button">Close</button>
+          </div>
+        </div>
+        <div class="builder-body">
+          <div class="ab-left">
+            <canvas id="ab-field" width="900" height="447"></canvas>
+            <div class="row ab-foot"><span class="muted small" id="ab-xy">x – · y – m</span><span class="small" id="ab-status"></span></div>
+            <p class="muted small" id="ab-info"></p>
+          </div>
+          <div class="ab-right">
+            <h4>Routine <span class="muted small">(runs top to bottom)</span></h4>
+            <ol id="ab-steps" class="ab-steps"></ol>
+            <div class="row">
+              <button class="btn tiny ghost" data-ab-add="path" type="button">+ Drive a path</button>
+              <button class="btn tiny ghost" data-ab-add="cmd" type="button">+ Command</button>
+              <button class="btn tiny ghost" data-ab-add="wait" type="button">+ Wait</button>
+              <button class="btn tiny ghost" data-ab-add="par" type="button">+ Drive &amp; intake together</button>
+            </div>
+            <label class="wide hidden" id="ab-load-row">Preload (Charles) <select id="ab-load"></select></label>
+            <h4>Path</h4>
+            <div class="row">
+              <select id="ab-path" aria-label="Path to edit"></select>
+              <button class="btn tiny ghost" id="ab-path-new" type="button">New</button>
+              <button class="btn tiny ghost" id="ab-path-ren" type="button">Rename</button>
+              <button class="btn tiny ghost" id="ab-path-rev" type="button">Reverse</button>
+              <button class="btn tiny ghost" id="ab-path-del" type="button">Delete</button>
+            </div>
+            <div class="ab-grid three">
+              <label>max m/s<input id="ab-lim-v" type="number" step="0.1" min="0.2" max="8" /></label>
+              <label>max m/s²<input id="ab-lim-a" type="number" step="0.5" min="0.5" max="30" /></label>
+              <label>max °/s<input id="ab-lim-w" type="number" step="30" min="30" max="1440" /></label>
+            </div>
+            <h4>Point</h4>
+            <div id="ab-point"></div>
+          </div>
         </div>
       </div>
     </section>

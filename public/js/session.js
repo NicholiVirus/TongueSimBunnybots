@@ -261,7 +261,7 @@ export class NetSession {
     const base = { cfg: this.cfg, alliance: this.me.alliance, ovenRear: !!(e[6] & 128), x: e[1], y: e[2], th: e[3], elev: e[4], elevTarget: e[11], vx: e[7], vy: e[8], w: e[9] };
     const ack = e[10];
     if (this.mechOnly(s)) {
-      // Someone else moves the robot (your teammate drives, or a PathPlanner auto): it's drawn from the smooth
+      // Someone else moves the robot (your teammate drives, or a BLine auto): it's drawn from the smooth
       // interpolated stream like every other robot. Only its ELEVATOR is predicted, from your own buttons that
       // the server can't have applied yet (the server acks the driver's inputs, not yours, so go by time).
       const horizon = performance.now() - (this.net.rtt + (this.delay / 60) * 1000 + 60);
@@ -323,7 +323,7 @@ export class NetSession {
     this.off.th *= k;
   }
 
-  // you don't move this robot right now (operator seat, or your PathPlanner auto is running)
+  // you don't move this robot right now (operator seat, or your BLine auto is running)
   mechOnly(snap) {
     return this.role === 'op' || (!!this.me?.auto && snap?.ph === 'auto');
   }

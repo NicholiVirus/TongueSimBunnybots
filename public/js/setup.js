@@ -115,7 +115,7 @@ export class StartPicker {
     c.textAlign = 'center';
     c.fillText('DRIVER STATIONS →', 0, 0);
     c.restore();
-    // the loaded PathPlanner auto's route (alliance view), if any
+    // the chosen BLine auto's route (alliance view), if any
     const route = this.h.getRoute?.();
     if (route?.preview.length) {
       c.beginPath();

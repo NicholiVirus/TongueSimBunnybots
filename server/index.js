@@ -5,7 +5,7 @@ import express from 'express';
 import { WebSocketServer } from 'ws';
 import { Room } from './room.js';
 import { ROBOTS, sanitizeMods, sanitizeLoad } from '../shared/robots.js';
-import { sanitizeRoute } from '../shared/pathplanner.js';
+import { sanitizeRoutine } from '../shared/bline.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 3000;
@@ -76,7 +76,7 @@ wss.on('connection', (ws) => {
         if (msg.mods) player.mods = sanitizeMods(msg.mods);
         if (msg.load) player.load = sanitizeLoad(msg.load);
         if ([1, 2, 3].includes(msg.station)) player.station = msg.station; // preferred driver station
-        if ('auto' in msg) player.auto = msg.auto ? sanitizeRoute(msg.auto) : null; // PathPlanner auto (validated)
+        if ('auto' in msg) player.auto = msg.auto ? sanitizeRoutine(msg.auto) : null; // BLine auto routine (validated)
         if (msg.pose && [msg.pose.x, msg.pose.y, msg.pose.th].every(Number.isFinite)) player.pose = { x: msg.pose.x, y: msg.pose.y, th: msg.pose.th };
         break;
       case 'ping':

@@ -2,7 +2,7 @@
 // (online play) and in the browser (offline practice). Fixed 60 Hz step.
 
 import * as F from './field.js';
-import { compileAuto, autoInput } from './pathplanner.js';
+import { compileAuto, startAuto, autoInput } from './bline.js';
 import { pushForce, getRobotConfig, isOneAtATime, reloadsFromHopper, shelfSide, buildFor, hasGripper, hasRearTrader, clawPose, sanitizeLoad } from './robots.js';
 
 export const TICK = 1 / 60;
@@ -229,7 +229,20 @@ export const inStartZone = (r) => F.polyInside(boxCorners(robotBox(r)), F.kitche
 // Is this a legal starting pose (whole robot inside its KITCHEN, clear of the other robots)?
 export function validStartPose(cfg, alliance, pose, others = []) {
   const r = { x: pose.x, y: pose.y, th: pose.th, cfg, alliance };
-  return inStartZone(r) && !others.some((o) => obbOverlap(robotBox(r), robotBox(o)));
+  const b = robotBox(r);
+  return inStartZone(r) && !STATIC.some((o) => (o.kind === 'pantry' || o.kind === 'oven') && obbOverlap(b, o)) && !others.some((o) => obbOverlap(b, robotBox(o)));
+}
+
+// The legal starting pose nearest `pose` (same heading), searching outward up to 0.6 m; null if none.
+export function nearestStartPose(cfg, alliance, pose, others = []) {
+  if (validStartPose(cfg, alliance, pose, others)) return { x: pose.x, y: pose.y, th: pose.th };
+  for (let d = 0.02; d <= 0.6 + 1e-9; d += 0.02)
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * 2 * Math.PI;
+      const q = { x: pose.x + d * Math.cos(a), y: pose.y + d * Math.sin(a), th: pose.th };
+      if (validStartPose(cfg, alliance, q, others)) return q;
+    }
+  return null;
 }
 
 // SETUP: put the robot exactly where the driver picked (once per placement id; illegal spots are ignored).
@@ -392,18 +405,21 @@ export class Match {
         const placed = this.robots.slice(0, this.robots.indexOf(r));
         if (validStartPose(r.cfg, r.alliance, want, placed)) Object.assign(r, want);
       }
-      // a PathPlanner auto: the robot starts on the route's first pose and drives it (alone) through AUTO
+      // a BLine auto routine: the robot starts on its first path's start pose and runs it through AUTO
       const route = slots.find((s) => s.id === r.id)?.auto;
       if (route) {
         const A = compileAuto(route, r.alliance, r.cfg);
         if (A.ok) {
           r.auto = A;
+          r.autoRun = startAuto(A);
           const placed = this.robots.slice(0, this.robots.indexOf(r));
-          if (A.start && validStartPose(r.cfg, r.alliance, A.start, placed)) Object.assign(r, A.start);
+          // as close to the path's start as the rules allow (the routine's first path drives the rest)
+          const st = A.start && nearestStartPose(r.cfg, r.alliance, A.start, placed);
+          if (st) Object.assign(r, st);
         }
       }
       // Charles chooses where its two preloaded carrots start (two in the claw sit end to end, left + right)
-      const load = sanitizeLoad(slots.find((s) => s.id === r.id)?.load);
+      const load = sanitizeLoad(r.auto?.routine.load || slots.find((s) => s.id === r.id)?.load); // an auto can say how it's loaded
       if (hasRearTrader(r.cfg.mods) && r.held.length && load !== 'trader2') {
         r.carriagePiece = r.held[r.held.length - 1];
         if (load === 'claw2' && r.held.length >= 2) r.clawPair = r.held[r.held.length - 2];
@@ -468,7 +484,7 @@ export class Match {
     this.updatePhase(dt);
     const en = this.enabled;
 
-    if (this.phase === 'auto') for (const r of this.robots) if (r.auto) r.input = autoInput(r.auto, r, this.matchTime);
+    if (this.phase === 'auto') for (const r of this.robots) if (r.autoRun) r.input = autoInput(r.autoRun, r, dt);
     for (const r of this.robots) this.updateRobot(r, dt, en);
     this.collideRobots();
     this.updatePieces(dt);
