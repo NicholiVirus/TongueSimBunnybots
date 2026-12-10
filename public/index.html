@@ -75,6 +75,11 @@
               <label class="btn tiny ghost" title="A deploy/autos folder">Import folder<input id="auto-folder" type="file" webkitdirectory hidden /></label>
               <button class="btn tiny ghost" id="auto-del" type="button">Delete</button>
             </div>
+            <div class="row" id="auto-lock">
+              <input id="auto-code" type="password" inputmode="numeric" maxlength="12" placeholder="Passcode" autocomplete="off" aria-label="Team autos passcode" />
+              <button class="btn tiny ghost" id="auto-unlock" type="button">Unlock team autos</button>
+            </div>
+            <button class="btn tiny ghost hidden" id="auto-relock" type="button">Lock team autos</button>
             <p class="muted small" id="auto-msg"></p>
           </details>
           <details class="config wide" id="cfg">

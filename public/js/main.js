@@ -1,6 +1,5 @@
 import { TICK, validStartPose, nearestStartPose } from '/shared/sim.js';
 import { compileAuto } from '/shared/bline.js';
-import { AUTO_PRESETS } from '/shared/autopresets.js';
 import { AutoBuilder, importFiles } from './autobuilder.js';
 import { ROBOTS, ROBOT_IDS, getRobotConfig, sanitizeMods, modsLabel, randomMods, MECHS, TEAM_LOCKS, buildFor, sanitizeLoad, LOADS, hasRearTrader } from '/shared/robots.js';
 import { SceneView } from './render/scene.js';
@@ -16,6 +15,7 @@ const SCREENS = ['menu', 'practice', 'lobby', 'pause', 'results', 'modal', 'buil
 
 let myAutos = []; // your own BLine routines (builder / imported), kept in localStorage
 let autoSel = ''; // '' | 'preset:<id>' | 'mine:<id>'
+let AUTO_PRESETS = []; // the teams' autos: only loaded once the passcode is entered
 let autoRoute = null; // the selected routine (sent with your profile; the server validates it again)
 let autoPreview = null; // compiled for RED = alliance view: { start, preview }, drawn on the starting-position picker
 
@@ -198,6 +198,61 @@ const selectedRoutine = () => {
   if (kind === 'mine') return myAutos.find((p) => p.id === id) || null;
   return null;
 };
+// Team autos sit behind a passcode (only its hash is here). It keeps them out of casual reach; it isn't
+// real security — anything the browser can run can be read.
+const codeHash = (s) => {
+  let x = 0x811c9dc5;
+  for (const c of `hh-team-autos:${s}`) x = Math.imul(x ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  return x.toString(16);
+};
+const TEAM_AUTOS_HASH = '1b1700e2';
+const teamAutosUnlocked = () => {
+  try {
+    return localStorage.getItem('hh-team-autos') === TEAM_AUTOS_HASH;
+  } catch {
+    return false;
+  }
+};
+async function loadTeamAutos() {
+  if (!AUTO_PRESETS.length) AUTO_PRESETS = (await import('/shared/autopresets.js')).AUTO_PRESETS;
+}
+function renderAutoLock() {
+  const open = AUTO_PRESETS.length > 0;
+  $('auto-lock').classList.toggle('hidden', open);
+  $('auto-relock').classList.toggle('hidden', !open);
+}
+async function unlockTeamAutos() {
+  const code = $('auto-code').value.trim();
+  $('auto-code').value = '';
+  if (codeHash(code) !== TEAM_AUTOS_HASH) return setAutoMsg('Wrong passcode.', true);
+  try {
+    await loadTeamAutos();
+  } catch {
+    return setAutoMsg("Couldn't load the team autos — check your connection and try again.", true);
+  }
+  try {
+    localStorage.setItem('hh-team-autos', TEAM_AUTOS_HASH);
+  } catch {
+    /* unlocked until you reload */
+  }
+  renderAutoLock();
+  renderAutoPick();
+  setAutoMsg(`Team autos unlocked: ${AUTO_PRESETS.length} of them are in the Auto list.`);
+}
+$('auto-unlock').addEventListener('click', () => unlockTeamAutos());
+$('auto-code').addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), unlockTeamAutos()));
+$('auto-relock').addEventListener('click', () => {
+  try {
+    localStorage.removeItem('hh-team-autos');
+  } catch {
+    /* nothing stored */
+  }
+  AUTO_PRESETS = [];
+  if (autoSel.startsWith('preset:')) autoSel = '';
+  renderAutoLock();
+  applyAuto();
+  setAutoMsg('Team autos locked.');
+});
 function renderAutoPick() {
   const opt = (v, t) => `<option value="${escH(v)}"${v === autoSel ? ' selected' : ''}>${escH(t)}</option>`;
   const group = (label, list) => (list.length ? `<optgroup label="${escH(label)}">${list.join('')}</optgroup>` : '');
@@ -309,7 +364,20 @@ try {
   myAutos = [];
 }
 for (const el of [robotSel, $('in-load')]) el.addEventListener('change', () => applyAuto(false));
-applyAuto(false);
+{
+  // a team auto picked last time comes back once the (remembered) unlock has loaded them
+  const wanted = autoSel;
+  applyAuto(false);
+  renderAutoLock();
+  if (teamAutosUnlocked())
+    loadTeamAutos()
+      .then(() => {
+        autoSel = wanted;
+        renderAutoLock();
+        applyAuto(false);
+      })
+      .catch(() => {});
+}
 
 // ------------------------------------------------------------------ buttons
 document.addEventListener('click', (e) => {

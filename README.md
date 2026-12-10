@@ -25,7 +25,7 @@ Settings → **Controllers**:
 
 Autos use **BLine** (Team 611's path library, the format both 611 and 526 run this season). Main menu → **Auto routine (BLine)**:
 
-- **Team autos**: Team 611's six real autos (*Center Carrot Auto L1/L2/L3*, *RPMAX*, *Oven Dump*, *Oven Dump Carrot Pantry*) and Team 526's four (*Basic*, *Oven*, *Pantry 1/2*), built from their `deploy/autos/paths/*.json`, 611's `.auto` routines and 526's `Autos.java`. Best on the robot they were written for (Charles / 526); the menu warns otherwise.
+- **Team autos** (locked: enter the team passcode under the Auto list): Team 611's six real autos (*Center Carrot Auto L1/L2/L3*, *RPMAX*, *Oven Dump*, *Oven Dump Carrot Pantry*) and Team 526's four (*Basic*, *Oven*, *Pantry 1/2*), built from their `deploy/autos/paths/*.json`, 611's `.auto` routines and 526's `Autos.java`. Best on the robot they were written for (Charles / 526); the menu warns otherwise.
 - **Auto builder…**: draw your own. Click the field to add translation points, drag them, set handoff radius, per-point max speed, rotation targets (at a point or part-way along a segment; drag the yellow handle to aim). String paths together with commands and waits (or *drive & intake together*), **Simulate** it on the canvas (shows the points it would score), **Try in practice**, **Save**, **Export** (BLine path `.json` files + a `.auto` routine + a re-importable `.bline.json`). Team autos open as an editable copy.
 - **Import**: BLine path `.json` files, `.auto` routines that name them (611 style), or a whole `deploy/autos` folder.
 
