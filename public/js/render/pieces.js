@@ -83,8 +83,11 @@ export class PieceLayer {
         this.scene.add(m);
         this.meshes.set(p.id, m);
       }
-      m.position.set(p.x, p.z + R, -p.y);
-      m.rotation.y = p.th;
+      // a cake waiting on the DINNER TABLE stands on its end (Team Update 07)
+      const upright = p.st === 't';
+      m.position.set(p.x, p.z + (upright ? LEN / 2 : R), -p.y);
+      m.rotation.y = upright ? 0 : p.th;
+      m.rotation.z = upright ? Math.PI / 2 : 0;
       m.userData.spin.rotation.x = -(p.roll || 0);
     }
     for (const [id, m] of this.meshes) {

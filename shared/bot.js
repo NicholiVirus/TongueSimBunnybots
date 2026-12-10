@@ -218,7 +218,7 @@ export class Bot {
       this.thinkAt = m.time + 0.5;
     }
     if (this.task && this.task.kind === 'defend') {
-      // G15: let go well before a pin hits 3 s, and if our push has shoved it at our own zones, let it out
+      // G3: let go well before a pin hits 3 s, and if our push has shoved it at our own zones, let it out
       const o = m.robotById(this.task.target);
       const ownZones = [F.kitchenPoly(r.alliance), F.farmPoly(r.alliance), F.tableZonePoly(r.alliance)];
       const gap = o ? Math.hypot(o.x - r.x, o.y - r.y) - (r.cfg.length + o.cfg.length) / 2 : Infinity;

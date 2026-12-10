@@ -5,7 +5,7 @@
 //   +Y toward the scoring table, +Z up.
 // Every element is mirror-symmetric across X = 0 (blue = red with x negated).
 // Dimensions were taken from the official field CAD (floor tape, pantry, oven/ramp,
-// depot, dinner table) and the AprilTag table in the game manual v1.2.
+// depot, dinner table) and the AprilTag table in the game manual v1.7 (Team Update 07).
 
 export const IN = 0.0254;
 
@@ -162,7 +162,8 @@ export const startPose = (alliance, station) => {
 
 // Prestaged pieces (from the CAD scene): 5 carrots per side + 1 cake on each table corner.
 export const PRESTAGED_CARROT_SPOTS = [-2.0, -1.07, 0, 1.07, 2.0].map((y) => ({ x: 2.0, y }));
-export const TABLE_CAKE_SPOT = { x: 0.5, y: 0 };
+// Team Update 07: the table CARROT CAKE stands UPRIGHT, tangent to the two table edges at the alliance's corner
+export const TABLE_CAKE_SPOT = { x: TABLE.topHalfDiag - PIECE.radius * Math.SQRT2, y: 0 };
 
 // ---------------------------------------------------------------- helpers
 export const mirrorPoly = (poly, s) => poly.map(([x, y]) => [x * s, y]);

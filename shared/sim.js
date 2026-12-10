@@ -123,7 +123,8 @@ function circleBox(px, py, rad, b) {
 
 const STATIC = F.staticObstacles();
 export const PIN_TIME = 3.0; // s
-export const PIN_RELEASE = 1.8; // m (6 ft) gap that ends a pin
+export const PIN_RELEASE = 0.914; // m (3 ft) gap that ends a pin (G3)
+export const PIN_REPIN_WAIT = 3.0; // s the pinner must wait before pinning the same robot again (G3)
 
 // ------------------------------------------------------------------ drivetrain (shared with client prediction)
 export function driveStep(r, inp, dt, enabled = true) {
@@ -326,7 +327,7 @@ export class Match {
    */
   constructor({ slots, preload = F.PRELOAD_PER_ROBOT, autoRamp = false, officialRules = false, setup = false } = {}) {
     this.autoRamp = autoRamp; // true: cakes roll down as soon as they're ready, caught or not
-    // official competition rules (manual v1.2) instead of the sim's house rules:
+    // official competition rules (manual v1.7) instead of the sim's house rules:
     //  - traded oven carrots go to the OPPOSING depot (house: back to your own depot)
     //  - no human-player actions during AUTO: no depot feeding, trades or ramp cakes (house: allowed)
     this.officialRules = officialRules;
@@ -340,7 +341,8 @@ export class Match {
     this.events = [];
     this.fouls = [];
     this.foulCooldown = new Map();
-    this.pins = new Map(); // `${pinner}>${victim}` -> seconds pinned (G15)
+    this.pins = new Map(); // `${pinner}>${victim}` -> seconds pinned (G3)
+    this.pinEnded = new Map(); // `${pinner}>${victim}` -> match time that pin ended (G3 re-pin wait)
     this.result = null;
     this.tick = 0;
 
@@ -1522,8 +1524,9 @@ export class Match {
     }
   }
 
-  // G15 — PINNING: holding an opponent still against the field / another robot for more than 3 s is a minor foul;
-  // the count only resets once the pinner backs off 6 ft (1.8 m), and keeps pinning earns another foul every 3 s
+  // G3 — PINNING (manual v1.7): holding an opponent still (directly or against the field) for more than 3 s is a
+  // minor foul, plus another every 3 s it goes on. A pin lasts until the robots are 3 ft apart, and the pinner
+  // must then wait 3 s before pinning the same robot again.
   checkPins() {
     const touching = new Set();
     for (const [a, b] of this.contacts || []) {
@@ -1543,8 +1546,12 @@ export class Match {
         touching.add(key);
         const t = (this.pins.get(key) || 0) + TICK;
         this.pins.set(key, t);
-        if (t >= PIN_TIME) {
-          this.foul(p, q, 'G15', 'PINNING for more than 3 s', 'minor');
+        const ended = this.pinEnded.get(key);
+        if (ended !== undefined && this.time - ended < PIN_REPIN_WAIT && t >= 0.5) {
+          this.foul(p, q, 'G3', 'PINNING again within 3 s of separating', 'minor');
+          this.pinEnded.delete(key);
+        } else if (t >= PIN_TIME) {
+          this.foul(p, q, 'G3', 'PINNING for more than 3 s', 'minor');
           this.pins.set(key, 0);
         }
       }
@@ -1554,7 +1561,10 @@ export class Match {
       const [pid, qid] = key.split('>');
       const p = this.robotById(pid);
       const q = this.robotById(qid);
-      if (!p || !q || Math.hypot(p.x - q.x, p.y - q.y) - (p.cfg.length + q.cfg.length) / 2 > PIN_RELEASE) this.pins.delete(key);
+      if (!p || !q || Math.hypot(p.x - q.x, p.y - q.y) - (p.cfg.length + q.cfg.length) / 2 > PIN_RELEASE) {
+        if (this.pins.get(key) >= 0.5) this.pinEnded.set(key, this.time);
+        this.pins.delete(key);
+      }
     }
   }
 

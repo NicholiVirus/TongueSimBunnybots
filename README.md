@@ -66,7 +66,7 @@ Driving is field-oriented **from your camera's point of view** (driver station =
 
 ## The game (as implemented)
 
-Rules come from the Blair Bunnybots 2026 Game Manual v1.2; field geometry comes from the official field CAD (tape lines, PANTRY shelf heights, OVEN/RAMP, DEPOT chutes, DINNER TABLE) and the manual's AprilTag table.
+Rules come from the Blair Bunnybots 2026 Game Manual v1.7 (with Team Update 07: the table CARROT CAKES stand upright in the corners); field geometry comes from the official field CAD (tape lines, PANTRY shelf heights, OVEN/RAMP, DEPOT chutes, DINNER TABLE) and the manual's AprilTag table.
 
 - **Bots** shelve only CARROT CAKES (worth the same in AUTO and TELEOP) and send carrots to the OVEN to bake more.
 - **Match:** 3 s countdown → 15 s AUTO → 2:15 TELEOP (last 20 s = ENDGAME) → PARK judged 3 s after the buzzer.
@@ -75,7 +75,7 @@ Rules come from the Blair Bunnybots 2026 Game Manual v1.2; field geometry comes 
 - **DEPOT** (your FARM, opposite end — two chutes): park under a chute and the human player drops a carrot into your robot. 24 carrots per alliance: 5 prestaged, 2 preloaded per robot, the rest at the depot.
 - **TAXI** 2, **PARK** in your TABLE ZONE 2, **HARVEST HAUL** +1 per carrot / +3 per cake held while parked (max 3).
 - **RPs:** Win 3 / Tie 1, Stocked Up (3+ on every shelf), Baked Up (a cake on every shelf), Dinner (10+ endgame points).
-- **3 pieces per robot** (G14). Auto-called fouls: **G11** contact inside an opponent's KITCHEN/FARM, **G12** TABLE ZONE protection in ENDGAME, **G13** crossing the CENTER LINE in AUTO, **G15** PINNING an opponent for more than 3 s (back off 6 ft to reset) (minor = 4 to the opponent).
+- **3 pieces per robot** (G14). Auto-called fouls: **G11** contact inside an opponent's KITCHEN/FARM, **G12** TABLE ZONE protection in ENDGAME, **G13** crossing the CENTER LINE in AUTO, **G3** PINNING an opponent for more than 3 s (back off 3 ft to end it, then wait 3 s before pinning it again) (minor = 4 to the opponent).
 
 **Official competition rules** (practice setup / lobby host toggle) switches two house rules back to the manual: traded oven carrots go to the *opposing* depot, and human players can't act during AUTO (no depot feeding, trades or ramp cakes until TELEOP).
 

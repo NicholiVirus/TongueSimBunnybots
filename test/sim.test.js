@@ -488,7 +488,7 @@ test("a 709 defender never shoves its target toward the defender's own zones", (
   assert.equal(m.fouls.filter((f) => f.alliance === 'red').length, 0);
 });
 
-test('G15: pinning an opponent for more than 3 s is a foul, and 709 bots let go before that', () => {
+test('G3: pinning an opponent for more than 3 s is a foul, and 709 bots let go before that', () => {
   const slots = [
     { id: 'red1', alliance: 'red', station: 1, robot: 'r709' },
     { id: 'blue2', alliance: 'blue', station: 2, robot: 'kitbot' },
@@ -504,7 +504,7 @@ test('G15: pinning an opponent for more than 3 s is a foul, and 709 bots let go 
     m.step(TICK);
   }
   assert.ok(
-    m.fouls.some((f) => f.rule === 'G15' && f.offender === 'red1'),
+    m.fouls.some((f) => f.rule === 'G3' && f.offender === 'red1'),
     'pin not called',
   );
 
@@ -518,5 +518,31 @@ test('G15: pinning an opponent for more than 3 s is a foul, and 709 bots let go 
     m2.bots[0].update(m2, TICK);
     m2.step(TICK);
   }
-  assert.equal(m2.fouls.filter((f) => f.rule === 'G15').length, 0);
+  assert.equal(m2.fouls.filter((f) => f.rule === 'G3').length, 0);
+});
+
+test('G3: a pin ends 3 ft apart, and pinning the same robot again within 3 s is a foul', () => {
+  const slots = [
+    { id: 'red1', alliance: 'red', station: 1, robot: 'r709' },
+    { id: 'blue2', alliance: 'blue', station: 2, robot: 'kitbot' },
+  ];
+  const m = new Match({ slots, preload: 0 });
+  while (m.phase !== 'teleop') m.step();
+  const [d, o] = m.robots;
+  Object.assign(o, { x: 0, y: -F.FIELD.halfW + 0.45, th: 0 });
+  const pin = (s) => {
+    for (let i = 0; i < 60 * s; i++) {
+      m.setInput('red1', { mx: 0, my: -1 });
+      m.step(TICK);
+    }
+  };
+  Object.assign(d, { x: 0, y: o.y + 0.9, th: 0 });
+  pin(2); // 2 s: legal so far
+  assert.equal(m.fouls.length, 0);
+  Object.assign(d, { x: 0, y: o.y + 0.9 + 1.2, vx: 0, vy: 0 }); // back off past 3 ft
+  for (let i = 0; i < 30; i++) m.setInput('red1', { mx: 0, my: 0 }), m.step(TICK);
+  assert.equal(m.pinTime(d), 0, 'the pin ended');
+  Object.assign(d, { x: 0, y: o.y + 0.9, vx: 0, vy: 0 });
+  pin(1); // straight back in after 0.5 s
+  assert.equal(m.fouls.filter((f) => f.rule === 'G3').length, 1, 'only the quick re-pin is called (each pin alone was under 3 s)');
 });
